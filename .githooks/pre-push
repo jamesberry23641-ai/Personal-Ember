@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Pre-push guard: blocks pushes that would publish private packs, models, keystores or logs.
+exec "$(git rev-parse --show-toplevel)/scripts/check-public.sh" --pre-push "$@"

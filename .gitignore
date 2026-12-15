@@ -1,0 +1,51 @@
+# Build outputs and tooling
+.gradle/
+.idea/
+*.iml
+build/
+**/build/
+.externalNativeBuild/
+.cxx/
+captures/
+local.properties
+*.apk
+*.aab
+
+# Secrets (this repo is destined for a PUBLIC GitHub repo: never commit these)
+*.jks
+*.keystore
+*.p12
+*.pem
+.env
+.env.*
+secrets.properties
+
+# On-device model weights (user imports them on the phone; never commit)
+*.task
+*.litertlm
+*.gguf
+*.bin
+*.onnx
+*.tflite
+
+# Logs, recordings, personal data
+logs/
+*.log
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.flac
+*.pcm
+recordings/
+transcripts/
+voiceprints/
+*.jsonl
+
+# Adult-mode private material: authored outside the repo in /workspace/embodiment-private, imported on-device into app-private storage. NEVER commit.
+embodiment-private/
+**/embodiment-private/
+adult-pack/
+adult-profile/
+**/adult-pack/
+**/adult-profile/
