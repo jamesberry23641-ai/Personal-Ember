@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Every permission below is requested at runtime / by Android Architect's consent flow only after the user
+         enables the matching capability toggle. Nothing here is network-related: this module has no INTERNET. -->
+
+    <!-- camera.capture: take photos with CameraX (only while the app is in the foreground; Android forbids background camera). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- mic.record / mic.level / stt.listen / always-listening pipeline: AudioRecord and SpeechRecognizer. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- location.get: fine = GPS, coarse = network/passive. Coarse is the minimum; fine is used only if the user grants it. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- sensors.read for step counter / step detector (Android classifies these as activity recognition). -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- notify.post on Android 13+. (The foreground-service notification itself is owned by :app.) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- haptics.*: vibration motor. Normal permission, granted at install. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- nfc.read_tag: read-only NFC tag reading in reader mode, foreground only. Normal permission. -->
+    <uses-permission android:name="android.permission.NFC" />
+
+    <!-- Hardware is optional so the module installs on devices missing a sensor; capabilities report "unavailable". -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+
+    <!-- Package visibility (Android 11+) so SpeechRecognizer / TextToSpeech can find the on-device engines. -->
+    <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+    </queries>
+
+    <!-- NOT declared here (owned by :app with the foreground service): FOREGROUND_SERVICE,
+         FOREGROUND_SERVICE_MICROPHONE / _CAMERA / _LOCATION and the service element with its foregroundServiceType. -->
+</manifest>
