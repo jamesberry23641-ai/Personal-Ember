@@ -1,0 +1,49 @@
+# Personal Ember: public repo. Never commit personal data, recordings, voiceprints, secrets or model weights.
+
+# Audio / recordings / transcripts / voiceprints
+*.wav
+*.pcm
+*.mp3
+*.m4a
+*.ogg
+*.flac
+*.aac
+recordings/
+transcripts/
+voiceprints/
+embeddings/
+exports/
+
+# Model weights
+*.gguf
+*.tflite
+*.litertlm
+*.onnx
+*.task
+models/
+
+# Keys, keystores, secrets
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+keystore.properties
+local.properties
+google-services.json
+.env
+.env.*
+secrets.*
+
+# Databases / app data
+*.db
+*.sqlite
+*.sqlite3
+
+# Android / Gradle build output
+.gradle/
+build/
+.idea/
+*.iml
+captures/
+.cxx/

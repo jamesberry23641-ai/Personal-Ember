@@ -1,10 +1,16 @@
 # Personal Ember — Data Flow
 
+**No raw audio is retained by default.** Ember keeps transcripts of the owner's speech only; raw audio exists only in the RAM ring buffer and is freed after processing unless the owner explicitly turns on optional raw-audio retention. This matches the transcripts-only recommendation in [DECISIONS.md](DECISIONS.md) (D4).
+
 Everything below runs on the phone. Nothing leaves the device unless the owner enables the Cloud Gate, and even then only non-sensitive text requests (never audio, conversation transcripts, memory, activity or control data).
 
 ## 1. End-to-end pipeline (passive mode, M3/M4)
 
 ~~~
+ Call detector (phone + VoIP) ── call active ──► pipeline PAUSED: mic released,
+                                 ring buffer zeroed, in-flight segments dropped
+                                 (resumes after the call; see ARCHITECTURE.md §6.1)
+
  Mic (AudioRecord, 16 kHz mono PCM)
   │
   ▼
@@ -39,11 +45,12 @@ Everything below runs on the phone. Nothing leaves the device unless the owner e
 
 | Stage | Data | Default | Owner can change? |
 |---|---|---|---|
+| Call pause | Audio during a phone/VoIP call | Nothing captured: listening paused, buffer zeroed | Resume behavior only |
 | Ring buffer | Raw PCM, all voices | RAM only, overwritten in seconds | No (by design) |
 | VAD | Silence | Discarded | No |
 | Speaker check | Non-owner audio | Dropped from RAM, never stored or transcribed | Only via per-conversation record toggle |
 | Speaker check | Owner voiceprint (enrollment) | Stored encrypted | Re-enroll / delete |
-| ASR | Owner PCM | Freed after transcription | Yes: optional raw-audio retention (see DECISIONS.md) |
+| ASR | Owner PCM | Freed after transcription. **No raw audio retained by default.** | Yes: optional raw-audio retention, off by default (see DECISIONS.md D4) |
 | ASR | Owner transcript | M3: short-term context (rolling window, owner-set, e.g. hours). M4: persisted | Yes |
 | Relevance | Decision + reason | Audit/debug log (no audio) | Yes |
 | LLM | Prompt + response | Persisted as an exchange in memory | Yes |
@@ -60,7 +67,7 @@ Everything below runs on the phone. Nothing leaves the device unless the owner e
 
 ## 4. Retention (owner-controlled)
 
-Per category settings: raw audio (default off), owner transcripts, exchanges, facts/memories, summaries, activity events, audit log. Each has: keep forever / N days / summarize then delete raw. A nightly job (charging + idle) applies retention and logs the purge in the audit log.
+Per category settings: raw audio (**not retained by default**; optional, off unless the owner enables it), owner transcripts, exchanges, facts/memories, summaries, activity events, audit log. Each has: keep forever / N days / summarize then delete raw. A nightly job (charging + idle) applies retention and logs the purge in the audit log.
 
 ## 5. Export and delete
 

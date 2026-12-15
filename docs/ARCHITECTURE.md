@@ -69,6 +69,7 @@ flowchart LR
   CTRL --> AUD[(Audit log)]
   KILL[Kill switch] -.stops.-> MIC
   GOV[Battery governor] -.sets mode.-> VAD
+  CALL[Call detector: phone + VoIP] -.auto-pauses M2-M4.-> MIC
   CG[Cloud gate - OFF by default] -.-> LLM
 ~~~
 
@@ -77,6 +78,7 @@ flowchart LR
 | Module | Responsibility | Default implementation | Notes |
 |---|---|---|---|
 | **Audio capture service** (ListeningService) | Owns the mic. Foreground service, type microphone, persistent notification. Writes 16 kHz mono PCM into a fixed-size RAM ring buffer. | AudioRecord + FGS | Cannot be started from background or on boot (§7). Ring buffer is never written to disk. |
+| **Call detector / auto-pause** | Detects phone and VoIP calls and pauses continuous listening (M2–M4) for the duration of the call. | AudioManager audio-mode listener + telephony call state + active-recording check (§6.1) | Needs no audio content. Pause and resume are audit-logged. |
 | **VAD (stage 1)** | Cheap speech/no-speech gate. Everything downstream sleeps until VAD fires. | Small on-device VAD model or energy+spectral heuristic **(candidate not yet chosen; Phase 0)** | Hardware/DSP low-power paths depend on the device and are **unverified**. |
 | **Speaker verification (stage 2)** | Compares a speech segment's voice embedding to the owner's enrolled voiceprint. | On-device speaker-embedding model **(not yet chosen; Phase 0)** | Threshold tuned to favor false rejects. Overlapped speech is treated as non-owner. |
 | **ASR (stage 3)** | Speech to text, only for owner segments (or consented recordings). | whisper.cpp (MIT) behind VAD; baseline comparison: ML Kit speech (beta) / platform on-device recognizer | Gemma 4 E2B/E4B native audio input is announced; Android runtime support in LiteRT-LM **unverified** → Phase 2+ experiment. |
@@ -138,6 +140,26 @@ The **InferenceRouter** picks an engine per request using: data class of the req
 | **M4 Lifelog** | M3 plus persistent owner transcripts, activity events (apps, notifications, usage stats; location if enabled) and periodic summaries into long-term memory. | continuous FGS | M3 + background summarization while charging/idle |
 
 Modes are owner-selected; the governor may step down (M4 → M3 → M2 → M1) but never up beyond the owner's choice. Each step-down is shown in the notification and logged.
+
+### 6.1 Auto-pause during calls
+
+Passive and lifelog listening (and wake-word mode) **pause automatically while the owner's phone is on a call**, whether a cellular/phone call or a VoIP call (e.g. an internet calling app). This protects the owner: California Penal Code §632.7 covers recording cellular or cordless phone calls without all parties' consent (see docs/ethics-review/LEGAL-NOTES.md §1 on main), and VoIP calls carry the other party into the mic, especially on speakerphone.
+
+Behavior:
+1. **Call detected** → stop feeding audio into the pipeline, stop and release AudioRecord, zero the RAM ring buffer, and drop any segment still being processed. Nothing from the call is transcribed or stored.
+2. **While paused** → the persistent notification reads "Ember: paused (call in progress)". The in-app badge shows the same. The pause is audit-logged (start time only, no call content or number).
+3. **Call ended** → resume the owner's chosen mode automatically after a short grace period (a few seconds, tunable), and log the resume. The owner can instead require a manual resume in settings.
+4. The per-conversation "Record this conversation" toggle does **not** override a call pause.
+
+Detection signals (combined, any one pauses):
+
+| Signal | API | Status |
+|---|---|---|
+| Audio mode | `AudioManager.getMode()` / `AudioManager.OnModeChangedListener` (API 31+): MODE_IN_CALL (phone call) or MODE_IN_COMMUNICATION (typically VoIP) | APIs exist; whether every VoIP app sets MODE_IN_COMMUNICATION is **unverified**, test per app in Phase 0 |
+| Telephony call state | `TelephonyManager.registerTelephonyCallback` with `TelephonyCallback.CallStateListener` (API 31+): RINGING / OFFHOOK / IDLE | API exists; may require READ_PHONE_STATE **(unverified; check for the target Android version)**. Cellular only. |
+| Mic use by another app | `AudioManager.getActiveRecordingConfigurations()` / `AudioRecordingCallback`: another app recording with a voice-communication audio source | Whether Ember can see other apps' configurations in all cases is **unverified** |
+
+VoIP apps that set none of these signals would not be detected **(coverage unverified)**, so the owner can also pause manually at any time with the kill switch, and a "pause listening" action is available on the notification. Phase 0 must test detection on the target phone with the owner's actual calling apps.
 
 ## 7. Platform and policy constraints (verified)
 
